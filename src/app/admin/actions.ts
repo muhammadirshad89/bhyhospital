@@ -20,6 +20,7 @@ const text = (fd: FormData, key: string) => (typeof fd.get(key) === "string" ? (
 /** Public pages are cached for speed; this makes a leave change show up on them immediately. */
 function refreshPublicSite() {
   revalidatePath("/", "layout");
+  revalidatePath("/api/doctor-leaves"); // the chatbot's live leave feed
 }
 
 function failure(e: unknown): ActionState {

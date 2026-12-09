@@ -326,21 +326,8 @@
   function flagTxt(x, l) { var t = T[l], s = '', fl = x[5]; if (fl.indexOf('p') > -1) s += ' [' + t.pre + ']'; if (fl.indexOf('a') > -1) s += ' [' + t.alt + ']'; if (fl.indexOf('x') > -1) s += ' [' + t.amb + ']'; return s; }
   function ss(x, l) { var s = fd(x[0], l) + ' · ' + x[1]; if (x[4]) s += ' · ' + T[l].fee + ' ' + x[4]; if (x[6]) s += ' · ' + x[6]; return s + flagTxt(x, l); }
   var plain = function (n) { return n.toLowerCase().replace(/prof\.|dr\.|ms\.|[^a-z]/g, ''); };
-  function tagW(name, days, l) { var w = DW[name]; if (!w) return ''; for (var i = 0; i < days.length; i++) if (w.indexOf(days[i]) > -1) return ' [' + T[l].wd + ']'; return ''; }
-  function extra(d, l) {
-    var w = WBY[d[0]], s = '';
-    if (w) {
-      if (w[3]) s += '\n' + T[l].q + ': ' + w[3];
-      if (w[2] !== d[1]) s += '\n' + T[l].ws + ': ' + lab(w[2], l);
-      if (plain(w[1]) !== plain(d[0])) s += '\n(' + T[l].sp + ': ' + w[1] + ')';
-      s += '\n' + T[l].pf + ': https://bhyhospital.vercel.app/doctors/' + w[0];
-    }
-    if (WNM[d[0]]) s += '\n' + g(T[l].nmn2, WNM[d[0]][1]);
-    if (WEBX.some(function (x) { return x[0] === d[0]; })) s += '\n[' + T[l].wd + ']';
-    var cov = d[2].map(function (x) { return x[0]; }).join(''), dw = DW[d[0]] || '';
-    for (var i = 0; i < dw.length; i++) if (cov.indexOf(dw[i]) < 0) { s += '\n[' + T[l].wd + ']'; break; }
-    return s;
-  }
+  function tagW(name, days, l) { var w = DW[name]; if (!w) return ''; var rw = REC_X[name]; if (rw && rw.w && rw.w[6].every(function (z) { return !z[0]; })) return ''; for (var i = 0; i < days.length; i++) if (w.indexOf(days[i]) > -1) return ' [' + T[l].wd + ']'; return ''; }
+  function extra(d, l) { return xtra(REC_X[d[0]], l); }
   function sess(d, l) { return d[2].map(function (x) { return '• ' + ss(x, l) + tagW(d[0], x[0], l); }).join('\n'); }
   function cardNS(d, l) { return '**' + d[0] + '**\n' + sess(d, l) + extra(d, l); }
   function card(d, l) { return '**' + d[0] + '** — ' + lab(d[1], l) + '\n' + sess(d, l) + extra(d, l); }
@@ -356,11 +343,9 @@
   }
   function poster(l) { return '\n\n' + T[l].pt + '\n' + POSTER.map(function (p) { return '• ' + lab(p[0], l) + (p[0] === 'sono' ? ' (female)' : '') + ': ' + p[1]; }).join('\n'); }
   function warn(l) { var n = nowPK(); return stale(n) ? g(T[l].old) + '\n\n' : ''; }
-  function specView(ids, l) {
-    return warn(l) + ids.map(function (id) { return '**' + lab(id, l) + ' – BHY Hospital**\n\n' + DOCS.filter(function (d) { return d[1] === id; }).map(function (d) { return cardNS(d, l); }).join('\n\n'); }).join('\n\n') + '\n\n' + g(T[l].conf) + '\n' + T[l].at;
-  }
+  function specView(ids, l) { return deptView(ids, l); }
   function dayView(wd, ids, l, dt, nm) {
-    var G = {}, seen = {}, t = T[l], pre = warn(l);
+    var G = {}, seen = {}, t = T[l], pre = warn(l), n0 = nowPK(), today0 = n0 ? iso(n0) : null, tgt = dt ? iso(dt) : (today0 ? nextWd(today0, wd) : null);
     DOCS.forEach(function (d) {
       if (ids && ids.indexOf(d[1]) < 0) return;
       d[2].forEach(function (x) { if (x[0].indexOf(wd) > -1) { (G[d[1]] = G[d[1]] || []).push([d, x]); seen[d[0]] = 1; } });
@@ -373,7 +358,8 @@
       return (keys.length > 1 ? '**' + lab(k, l) + '**\n' : '') + G[k].map(function (p) {
         var x = p[1], st = '';
         if (nm != null && x[2] >= 0) st = nm >= x[3] ? ' [' + t.ended + ']' : (nm >= x[2] ? ' [' + t.now + ']' : '');
-        return '• ' + p[0][0] + ' — ' + x[1] + (x[6] ? ' · ' + x[6] : '') + flagTxt(x, l) + tagW(p[0][0], String(wd), l) + st;
+        var rr = REC_X[p[0][0]];
+        return '• ' + (rr ? rr.name : p[0][0]) + ' — ' + x[1] + (x[6] ? ' · ' + x[6] : '') + flagTxt(x, l) + tagW(p[0][0], String(wd), l) + lvTag(rr, l, today0, tgt) + st;
       }).join('\n');
     }).join('\n\n');
     return pre + '**' + head + '** (' + Object.keys(seen).length + ' ' + (l === 'ur' ? 'ڈاکٹر' : 'doctors') + ')\n\n' + body + webx(wd, ids, l) + (wd === 0 && !ids ? poster(l) : '') + '\n\n' + g(t.sched);
@@ -452,6 +438,7 @@
   }
   var DAYW = { 1: ['monday', 'mon', 'somwar', 'peer', 'پیر', 'سوموار'], 2: ['tuesday', 'tue', 'tues', 'mangal', 'منگل'], 3: ['wednesday', 'wed', 'budh', 'بدھ'], 4: ['thursday', 'thu', 'thur', 'thurs', 'jumerat', 'jumeraat', 'جمعرات'], 5: ['friday', 'fri', 'jumma', 'juma', 'جمعہ', 'جمعے'], 6: ['saturday', 'sat', 'ہفتہ'], 0: ['sunday', 'sun', 'itwar', 'ittwar', 'اتوار'] };
   function findDay(text) {
+    if (/aaj\s*kal|ajkal|آج\s*کل/.test(text.toLowerCase())) return null;
     var tk = tokens(text.toLowerCase().replace(/[؟،۔؛]/g, ' '));
     for (var d in DAYW) if (DAYW[d].some(function (w) { return tk.indexOf(w) > -1; })) return +d;
     if (tk.some(function (w) { return ['today', 'aaj', 'آج', 'tonight'].indexOf(w) > -1; })) return 'today';
@@ -467,6 +454,301 @@
     return null;
   }
 
+  /* ================= SMART DOCTOR RECOGNITION, LIVE LEAVE, DEPARTMENT VIEWS (added) =================
+     RECS holds ONE record per doctor, joining the approved Excel schedule (x) with the website directory (w).
+     Names are matched by sound (consonant skeleton) and edit distance, in Latin and in Urdu script, so a spelling mistake still
+     finds the right doctor, and an uncertain match asks ONE short question instead of guessing.
+     Live leave comes from the website's own database through /api/doctor-leaves (dates only, never reasons). */
+  var TITLES = {};
+  ('dr doctor doctors prof professor ms mr mrs miss capt retd sahab sahib saab sir madam mam ڈاکٹر ڈاکٹرز ڈاکٹروں پروفیسر صاحب صاحبہ محترم محترمہ').split(' ').forEach(function (w) { TITLES[w] = 1; });
+  var UNOISE = {};
+  ('کا کی کے کو سے میں پر پہ نے بھی ہی تو یا اور ہے ہیں ہوں ہو ہوگا ہوگی ہوتے ہوتا ہوتی ہوئے آج کل کب کون کونسے کونسی کون کیا کیسے کتنے کتنا کتنی کہاں ٹائم وقت اوقات او پی ڈی موجود موجودگی دستیاب بتائیں بتا بتاؤ بتادیں بتایے بتائے دیں دیجئے دیجیے مجھے میری میرا میرے ہسپتال اسپتال بی ایچ وائی شعبہ شعبے ڈیپارٹمنٹ فہرست تمام سب لسٹ ماہر ماہرین اسپیشلسٹ ہمیں آپ ہم یہ وہ اس ان رہے رہی رہا گا گی ملے ملیں ملتے ملتی ملتا ملنے کیلئے لیے تک بعد پہلے ابھی فی الحال چھٹی رخصت واپس آئیں آئے آتے آتی آتا آتے ہوں گے گی کرتے کرتی کرتا کرنا کریں کر سکتے سکتی کوئی کسی کچھ ڈاکٹر ڈاکٹرز اپائنٹمنٹ ملاقات معلومات تفصیل نمبر فون رابطہ').split(' ').forEach(function (w) { UNOISE[w] = 1; });
+  var NOISE = {}, PFX = [];
+  (function () {
+    var add = function (w) { w = w.toLowerCase(); NOISE[w] = 1; if (w.length >= 5 && /^[a-z]+$/.test(w)) PFX.push(w); };
+    INTENTS.forEach(function (it) { it[1].forEach(function (k) { if (k.charAt(0) === '=') k = k.slice(1); k.split(/\s+/).forEach(function (p) { if (/^[a-z]+$/.test(p)) add(p); else NOISE[p] = 1; }); }); });
+    ALI.forEach(function (a) { a[0].split(/\s+/).forEach(function (p) { if (/^[a-z]+$/.test(p)) add(p); else NOISE[p] = 1; }); });
+    for (var dk in DAYW) DAYW[dk].forEach(function (w) { NOISE[w] = 1; });
+    ROMAN.concat(ENG).forEach(function (w) { NOISE[w] = 1; });
+    ('bhy hospital kon kaun kaunsa kaunse kaunsi kis kisi kuch bata batao batayen bataye bataein batain dein dijiye dena chahta chahtay chahtey chahte chahti mujhe mujhay muje meri mera meray apna aap hum hamare hai hain hay hoga hogi hongay honge hoti hota hotay hote milte milta milti milen milenge available availability present maujood moujood dastiyab timing timings time waqt schedule opd clinic check checkup appointment list tamam sab saray saare show tell give all please plz pls thanks about info information maloomat tafseel details detail number contact kab kahan kitne kitna kya kia kesa kaisa aaj kal parson abhi filhal the are who whom what when where which how does can could would will you your this that these those with from for and not has have any some today tomorrow tonight now currently leave chutti chhutti holiday off back return wapas specialist specialists department departments doctors physician consultant surgeon par pay bhi aur wala wali wale sath liye lye tak baad pehle yeh woh unka unki uska uski unke hospital opd mein main ke ka ki ko se ne to ya').split(' ').forEach(function (w) { NOISE[w] = 1; });
+  })();
+  function isNoise(w) { if (NOISE[w]) return true; for (var i = 0; i < PFX.length; i++) if (w.indexOf(PFX[i]) === 0) return true; return false; }
+
+  /* sound key: drop vowels, merge look-alike consonants (q/k, ph/f, sh, kh, double letters...) so Siddiqui = Siddique = Sidiqui */
+  function pkey(w) {
+    w = w.replace(/ph/g, 'f').replace(/sh/g, 'S').replace(/ch/g, 'C').replace(/kh/g, 'K').replace(/gh/g, 'G').replace(/th/g, 't').replace(/dh/g, 'd').replace(/zh/g, 'z').replace(/ck/g, 'k').replace(/q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/w/g, 'v').replace(/x/g, 'ks').replace(/(.)\1+/g, '$1');
+    return w.charAt(0) + w.slice(1).replace(/[aeiouy]/g, '');
+  }
+  var UMAP = { 'ا': 'a', 'آ': 'a', 'أ': 'a', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ٹ': 't', 'ث': 's', 'ج': 'j', 'چ': 'ch', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ڈ': 'd', 'ذ': 'z', 'ر': 'r', 'ڑ': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'z', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ک': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ں': 'n', 'و': 'u', 'ہ': 'h', 'ھ': 'h', 'ی': 'i', 'ے': 'e', 'ئ': 'i', 'ؤ': 'u', 'ۃ': 'h' };
+  function normUr(w) { return w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u200C\u200D]/g, '').replace(/ك/g, 'ک').replace(/ي/g, 'ی').replace(/ى/g, 'ی').replace(/ه/g, 'ہ').replace(/ۂ/g, 'ہ'); }
+  function ur2lat(w) { var o = ''; for (var i = 0; i < w.length; i++) { var c = w.charAt(i); o += (i === 0 && c === 'و') ? 'v' : (UMAP[c] !== undefined ? UMAP[c] : ''); } return o; }
+  function lev(a, b) {
+    var m = a.length, n = b.length, p = [], i, j, c;
+    for (j = 0; j <= n; j++) p[j] = j;
+    for (i = 1; i <= m; i++) { var prev = p[0]; p[0] = i; for (j = 1; j <= n; j++) { c = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); prev = c; } }
+    return p[n];
+  }
+  function tsim(q, d) {
+    if (q.u) {
+      if (q.k === d.k && q.k.length >= 2) return 0.96;
+      if (q.k.length >= 5) { var u = 1 - lev(q.k, d.k) / Math.max(q.k.length, d.k.length); if (u >= 0.8) return 0.9; }
+      return 0;
+    }
+    if (q.s === d.s) return 1;
+    var full = 1 - lev(q.s, d.s) / Math.max(q.s.length, d.s.length);
+    var kf = (q.k.length >= 3 && q.k === d.k) ? 0.97 : 0;
+    var kl = 1 - lev(q.k, d.k) / Math.max(q.k.length, d.k.length);
+    return Math.max(kf, full, kl * 0.9);
+  }
+  function thr(t) { return t.u ? ((t.k.length >= 3 || t.t) ? 0.9 : 2) : (t.s.length < 4 ? 0.99 : 0.8); }
+  function ntok(name) {
+    var seen = {}, out = [];
+    name.toLowerCase().split(/[^a-z]+/).forEach(function (w) { if (w.length < 3 || TITLES[w]) return; var s = nrm(w); if (!s || seen[s]) return; seen[s] = 1; out.push({ s: s, k: pkey(s) }); });
+    return out;
+  }
+  function qtok(text) {
+    var out = [], t = text.toLowerCase().replace(/begum\s+haji\s+yousuf|b\.?\s?h\.?\s?y\.?/g, ' ');
+    (t.match(/[a-z]{3,}/g) || []).forEach(function (w) { if (TITLES[w]) return; var s = nrm(w); if (s.length < 3) return; if (isNoise(w) && !DOCTOK[s]) return; out.push({ s: s, k: pkey(s), u: false }); });
+    out.ini = []; var im, ire = /(?:^|[\s(])([A-Za-z])\.(?=\s|$)|(?:^|\s)([B-HJ-Z])\s+(?=[A-Z][a-z]{2,})/g;
+    while ((im = ire.exec(text))) out.ini.push((im[1] || im[2]).toLowerCase());
+    var prevTitle = false;
+    (normUr(text).match(/[\u0600-\u06FF]+/g) || []).forEach(function (w) {
+      var isT = !!TITLES[w]; if (isT) { prevTitle = true; return; }
+      var after = prevTitle; prevTitle = false;
+      if (UNOISE[w] || NOISE[w] || w.length < 2) return;
+      var s = nrm(ur2lat(w)); if (!s) return; out.push({ s: s, k: pkey(s), u: true, t: after });
+    });
+    return out;
+  }
+  function nameCompat(a, b) {
+    var A1 = ntok(a), B1 = ntok(b); if (!A1.length || !B1.length) return false;
+    var sub = function (X, Y) { return X.every(function (x) { return Y.some(function (y) { return tsim(x, y) >= (x.s.length < 4 ? 0.99 : 0.8); }); }); };
+    return sub(A1, B1) || sub(B1, A1);
+  }
+
+  /* one record per doctor: x = approved schedule row, w = website row */
+  var RECS = [], REC_X = {}, REC_W = {}, DOCTOK = {};
+  (function () {
+    DOCS.forEach(function (d) { var r = { x: d, w: null }; RECS.push(r); REC_X[d[0]] = r; });
+    WEB.forEach(function (w) {
+      var xr = REC_X[w[5]];
+      if (xr && !xr.w && (w[4] !== 'nm' || (xr.x[1] === w[2] && nameCompat(xr.x[0], w[1])))) { xr.w = w; REC_W[w[0]] = xr; return; }
+      var r = { x: null, w: w }; RECS.push(r); REC_W[w[0]] = r;
+    });
+    RECS.forEach(function (r, i) {
+      r.i = i; r.name = r.w ? r.w[1] : r.x[0]; r.spec = r.w ? r.w[2] : r.x[1]; r.slug = r.w ? r.w[0] : null;
+      var tk = ntok(r.name); if (r.x && r.w) ntok(r.x[0]).forEach(function (t) { if (!tk.some(function (u) { return u.s === t.s; })) tk.push(t); });
+      r.tk = tk; tk.forEach(function (t) { DOCTOK[t.s] = 1; });
+    });
+  })();
+
+  /* ---- who is the visitor asking about? ---- */
+  function resolveDoctor(text, ids) {
+    var q = qtok(text); if (!q.length) return { s: 'none' };
+    var sc = [], ini = q.ini || [];
+    RECS.forEach(function (r) {
+      var m = 0, sum = 0, ex = 0, es = 0;
+      q.forEach(function (t) {
+        var b = 0; r.tk.forEach(function (d) { var s = tsim(t, d); if (s > b) b = s; });
+        if (b >= thr(t)) { m++; sum += b; if (b >= 0.95) ex++; if (b === 1) es++; }
+      });
+      if (m && ini.length) { var firsts = r.tk.map(function (t) { return t.s.charAt(0); }); if (ini.every(function (c) { return firsts.indexOf(c) > -1; })) { sum += 0.5 * ini.length; } }  /* an initial only breaks ties; it never outweighs a full name word */
+      if (m) sc.push({ r: r, m: m, sum: sum, ex: ex, es: es });
+    });
+    if (!sc.length) return { s: 'none' };
+    var M = Math.max.apply(null, sc.map(function (x) { return x.m; }));
+    var top = sc.filter(function (x) { return x.m === M; });
+    if (ids) { var inSpec = top.filter(function (x) { return ids.indexOf(x.r.spec) > -1; }); if (inSpec.length) top = inSpec; }
+    top.sort(function (a, b) { return b.es - a.es || b.sum - a.sum; });
+    var b0 = top[0];
+    if (top.length === 1) return (b0.sum / b0.m >= 0.85 || b0.ex) ? { s: 'one', r: b0.r } : { s: 'ask', c: [b0.r], single: true };
+    var b1 = top[1];
+    if (b0.es > b1.es || (b0.sum - b1.sum >= 0.12 && b0.ex >= b1.ex)) return { s: 'one', r: b0.r };
+    var near = top.filter(function (x) { return x.es === b0.es && b0.sum - x.sum < 0.12; });
+    return { s: 'ask', c: near.map(function (x) { return x.r; }), more: near.length > 4 };
+  }
+  var CTX = { rec: null, D: null };
+  var PLURAL = /doctors|daktaron|ڈاکٹرز|ڈاکٹروں|\ball\b|\bsab\b|tamam|\blist\b|کون سے|کونسے|which doctors|kaun se|kon se|kaunse|تمام|فہرست/;
+  function refersToOne(text) { var t = text.toLowerCase(); if (PLURAL.test(t)) return false; return /(^|[^a-z])(dr|doctor|daktar)([^a-z]|$)/.test(t) || /ڈاکٹر(?!ز|وں)/.test(t); }
+  var AVAIL = /avail|maujood|موجود|دستیاب|timing|time|waqt|وقت|opd|او پی ڈی|aaj|kal|today|tomorrow|آج|کل|mil(te|ta|ti|en)|ملتے|ملتی|ملتا/;
+
+  /* ---- dates (Pakistan time) ---- */
+  var MFULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MURDU = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
+  function p2(x) { return (x < 10 ? '0' : '') + x; }
+  function iso(n) { return n.y + '-' + p2(n.m) + '-' + p2(n.d); }
+  function pIso(s) { var p = s.split('-'); return { y: +p[0], m: +p[1], d: +p[2] }; }
+  function addIso(s, k) { var p = pIso(s), t = new Date(Date.UTC(p.y, p.m - 1, p.d + k)); return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()); }
+  function wdIso(s) { var p = pIso(s); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); }
+  function nextWd(today, wd) { for (var k = 0; k < 7; k++) { var d = addIso(today, k); if (wdIso(d) === wd) return d; } return today; }
+  function dlab(s, l, curY) { var p = pIso(s); return p.d + ' ' + (l === 'ur' ? MURDU : MFULL)[p.m - 1] + (curY && p.y !== curY ? ' ' + p.y : ''); }
+  function wlab(s, l, curY) { return DN[l][wdIso(s)] + ', ' + dlab(s, l, curY); }
+
+  /* ---- live leave ---- */
+  var LV = { ok: false, at: 0, good: 0, map: {}, busy: null };
+  var LVURL = (function () { try { var s = document.currentScript; if (s && s.src) return new URL('/api/doctor-leaves', s.src).href; } catch (e) {} return '/api/doctor-leaves'; })();
+  function loadLeaves() {
+    if (LV.busy) return LV.busy;
+    if (LV.at && Date.now() - LV.at < 45000) return Promise.resolve();
+    if (typeof fetch !== 'function') return Promise.resolve();
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+    var bad = function () { LV.at = Date.now() - 30000; if (!LV.good || Date.now() - LV.good > 600000) LV.ok = false; };
+    LV.busy = fetch(LVURL, { credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) { if (j && j.v === 1 && j.available === true && j.leaves && typeof j.leaves === 'object') { LV.ok = true; LV.map = j.leaves; LV.at = LV.good = Date.now(); } else bad(); })
+      .catch(bad)
+      .then(function () { clearTimeout(to); LV.busy = null; });
+    return LV.busy;
+  }
+  function LVR(fn) { fn.lv = 1; return fn; }
+  function leavesOf(r) {
+    var a = r && r.slug && LV.map[r.slug]; if (!a || !a.length) return [];
+    var s = a.slice().sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; }), out = [];
+    s.forEach(function (x) { var last = out[out.length - 1]; if (last && x[0] <= addIso(last[1], 1)) { if (x[1] > last[1]) last[1] = x[1]; } else out.push([x[0], x[1]]); });
+    return out;
+  }
+  function lvState(r, today) { var cur = null, nxt = null; leavesOf(r).forEach(function (x) { if (x[0] <= today && today <= x[1]) cur = x; else if (x[0] > today && !nxt) nxt = x; }); return { cur: cur, nxt: nxt }; }
+  function lvCover(r, d) { var hit = null; leavesOf(r).forEach(function (x) { if (x[0] <= d && d <= x[1]) hit = x; }); return hit; }
+
+  var TX = {
+    en: {
+      sched: 'OPD schedule:', schedN: 'Normal OPD schedule (resumes after leave):', opdOn: 'OPD – {x}:', noOpd: 'No OPD is scheduled {x}. OPD days: {days}',
+      webt: 'Timings as published on the hospital website.', nodays: 'The OPD days for this doctor are not published. Please confirm the day on UAN {uan}.', nosched: 'No OPD timings are published for this doctor. Please confirm on UAN {uan}.',
+      which: 'Which doctor do you mean?', did: 'Did you mean {x}?', typefull: 'More doctors share this name, so please type the full name.',
+      askdr: "Which doctor are you asking about? Please type the doctor's name (e.g. Dr. Lal Kumar).", docs: 'doctors',
+      lvOn: '{n} is currently on leave from {a} to {b}.', lvBack: 'OPD is expected to resume after {b}.', lvBackNext: 'OPD is expected to resume after {b}; the first scheduled OPD day after that is {x}.',
+      lvUp: 'Upcoming leave: {n} will be on leave from {a} to {b}. Until then OPD follows the normal schedule.', lvNone: '{n} is not on leave at present.',
+      lvOnDate: '{n} is on leave {x}. Leave period: {a} to {b}. OPD is expected to resume after {b}.',
+      lvUnk: 'Live leave status could not be checked right now. Please confirm on UAN {uan} before visiting.', live: 'Live leave status could not be checked right now.',
+      tagOn: 'on leave until {b}', tagDate: 'on leave on {x}', tagUp: 'upcoming leave {a} – {b}',
+      d0: 'today', d1: 'tomorrow', pre: 'on ', post: ''
+    },
+    ru: {
+      sched: 'OPD schedule:', schedN: 'Mamool ka OPD schedule (chhutti ke baad):', opdOn: 'OPD – {x}:', noOpd: '{x} OPD schedule mein nahi. OPD ke din: {days}',
+      webt: 'Timings hospital ki website ke mutabiq hain.', nodays: 'Is doctor ke OPD ke din published nahi. Barah-e-meharbani UAN {uan} par din confirm karein.', nosched: 'Is doctor ki OPD timing published nahi. Barah-e-meharbani UAN {uan} par confirm karein.',
+      which: 'Aap kis doctor ki baat kar rahe hain?', did: 'Kya aap ka matlab {x} hai?', typefull: 'Is naam ke aur doctors bhi hain, barah-e-meharbani poora naam likhein.',
+      askdr: 'Aap kis doctor ke baare mein pooch rahe hain? Barah-e-meharbani doctor ka naam likhein (jaise Dr. Lal Kumar).', docs: 'doctors',
+      lvOn: '{n} abhi {a} se {b} tak chhutti par hain.', lvBack: 'OPD {b} ke baad dobara shuru hone ki umeed hai.', lvBackNext: 'OPD {b} ke baad dobara shuru hone ki umeed hai; us ke baad pehla scheduled OPD din {x} hai.',
+      lvUp: 'Aane wali chhutti: {n} {a} se {b} tak chhutti par hon ge. Tab tak OPD mamool ke mutabiq hai.', lvNone: '{n} ki is waqt koi chhutti darj nahi.',
+      lvOnDate: '{n} {x} chhutti par hain. Chhutti: {a} se {b} tak. OPD {b} ke baad dobara shuru hone ki umeed hai.',
+      lvUnk: 'Chhutti ki live halat abhi check nahi ho saki. Aane se pehle UAN {uan} par confirm karein.', live: 'Chhutti ki live halat abhi check nahi ho saki.',
+      tagOn: '{b} tak chhutti par', tagDate: '{x} ko chhutti par', tagUp: 'aane wali chhutti {a} – {b}',
+      d0: 'aaj', d1: 'kal', pre: '', post: ' ko'
+    },
+    ur: {
+      sched: 'او پی ڈی شیڈول:', schedN: 'معمول کا او پی ڈی شیڈول (چھٹی کے بعد):', opdOn: 'او پی ڈی – {x}:', noOpd: '{x} او پی ڈی شیڈول میں نہیں۔ او پی ڈی کے دن: {days}',
+      webt: 'اوقات ہسپتال کی ویب سائٹ کے مطابق ہیں۔', nodays: 'اس ڈاکٹر کے او پی ڈی کے دن شائع نہیں ہوئے۔ براہِ کرم UAN {uan} پر دن کی تصدیق کر لیں۔', nosched: 'اس ڈاکٹر کے او پی ڈی اوقات شائع نہیں ہوئے۔ براہِ کرم UAN {uan} پر تصدیق کر لیں۔',
+      which: 'آپ کس ڈاکٹر کی بات کر رہے ہیں؟', did: 'کیا آپ کی مراد {x} ہے؟', typefull: 'اسی نام کے اور ڈاکٹر بھی ہیں، براہِ کرم پورا نام لکھیں۔',
+      askdr: 'آپ کس ڈاکٹر کے بارے میں پوچھ رہے ہیں؟ براہِ کرم ڈاکٹر کا نام لکھیں (جیسے Dr. Lal Kumar)۔', docs: 'ڈاکٹر',
+      lvOn: '{n} اس وقت {a} سے {b} تک چھٹی پر ہیں۔', lvBack: 'او پی ڈی {b} کے بعد دوبارہ شروع ہونے کی توقع ہے۔', lvBackNext: 'او پی ڈی {b} کے بعد دوبارہ شروع ہونے کی توقع ہے؛ اس کے بعد پہلا شیڈول شدہ او پی ڈی دن {x} ہے۔',
+      lvUp: 'آنے والی چھٹی: {n} {a} سے {b} تک چھٹی پر ہوں گے۔ تب تک او پی ڈی معمول کے مطابق ہے۔', lvNone: '{n} کی اس وقت کوئی چھٹی درج نہیں۔',
+      lvOnDate: '{n} {x} چھٹی پر ہیں۔ چھٹی کی مدت: {a} سے {b} تک۔ او پی ڈی {b} کے بعد دوبارہ شروع ہونے کی توقع ہے۔',
+      lvUnk: 'چھٹی کی لائیو حیثیت ابھی چیک نہیں ہو سکی۔ آنے سے پہلے UAN {uan} پر تصدیق کر لیں۔', live: 'چھٹی کی لائیو حیثیت ابھی چیک نہیں ہو سکی۔',
+      tagOn: '{b} تک چھٹی پر', tagDate: '{x} کو چھٹی پر', tagUp: 'آنے والی چھٹی {a} – {b}',
+      d0: 'آج', d1: 'کل', pre: '', post: ' کو'
+    }
+  };
+  function sub(s, o) { return f(s.replace(/\{(n|a|b|x|days)\}/g, function (_, k) { return o[k] === undefined ? '' : o[k]; })); }
+
+  /* ---- a doctor's schedule lines (approved schedule first; website timings only for doctors that are not in the schedule file) ---- */
+  function opdDays(r) { return r.x ? r.x[2].map(function (x) { return x[0]; }).join('') : (r.w ? r.w[6].map(function (s) { return s[0]; }).join('') : ''); }
+  function webSess(w, l) {
+    var t = T[l], any = false;
+    var s = w[6].map(function (x) { if (!x[0]) any = true; return '• ' + (x[0] ? fd(x[0], l) + ' · ' : '') + x[1] + (x[3] ? ' · ' + x[3] : '') + (x[2].indexOf('p') > -1 ? ' [' + t.pre + ']' : ''); }).join('\n');
+    return (s || '• ' + sub(TX[l].nosched, {})) + (any ? '\n' + sub(TX[l].nodays, {}) : '') + (s ? '\n' + TX[l].webt : '');
+  }
+  function sessText(r, l) { return r.x ? sess(r.x, l) : webSess(r.w, l); }
+  function sessOn(r, wd, l, nm) {
+    var t = T[l], out = [];
+    if (r.x) {
+      r.x[2].forEach(function (x) {
+        if (x[0].indexOf(wd) < 0) return;
+        var st = '';
+        if (nm != null && x[2] >= 0) st = nm >= x[3] ? ' [' + t.ended + ']' : (nm >= x[2] ? ' [' + t.now + ']' : '');
+        out.push('• ' + ss(x, l) + tagW(r.x[0], String(wd), l) + st);
+      });
+    } else if (r.w) {
+      r.w[6].forEach(function (x) { if (x[0].indexOf(wd) > -1) out.push('• ' + x[1] + (x[3] ? ' · ' + x[3] : '') + (x[2].indexOf('p') > -1 ? ' [' + t.pre + ']' : '')); });
+    }
+    return out.join('\n');
+  }
+  function nextOpdAfter(r, endIso, l, curY) { var days = opdDays(r); if (!days) return ''; for (var k = 1; k <= 14; k++) { var d = addIso(endIso, k); if (days.indexOf(String(wdIso(d))) > -1) return wlab(d, l, curY); } return ''; }
+  function qualLine(r, l) { return r.w && r.w[3] ? '\n' + T[l].q + ': ' + r.w[3] : ''; }
+  function xtra(r, l) {
+    var s = '', w = r.w;
+    if (w) { if (w[3]) s += '\n' + T[l].q + ': ' + w[3]; s += '\n' + T[l].pf + ': https://bhyhospital.vercel.app/doctors/' + w[0]; }
+    var d = r.x;
+    if (d) {
+      if (WEBX.some(function (x) { return x[0] === d[0]; })) s += '\n[' + T[l].wd + ']';
+      var cov = d[2].map(function (x) { return x[0]; }).join(''), dw = (w && w[6].every(function (z) { return !z[0]; })) ? '' : (DW[d[0]] || '');
+      for (var i = 0; i < dw.length; i++) if (cov.indexOf(dw[i]) < 0) { s += '\n[' + T[l].wd + ']'; break; }
+    }
+    return s;
+  }
+
+  /* ---- the answer about ONE doctor (never mixes in any other doctor) ---- */
+  function docAnswer(r, D, l) {
+    var X = TX[l], n = nowPK(), today = n ? iso(n) : null, cy = n ? n.y : null, out = [], live = !!r.slug, st = null, target = null;
+    out.push('**' + r.name + '** — ' + lab(r.spec, l));
+    if (live && LV.ok && today) st = lvState(r, today);
+    if (D !== null && today) target = D === 'today' ? today : D === 'tomorrow' ? addIso(today, 1) : nextWd(today, D);
+    var o = { n: r.name };
+    var onNow = function (c) {
+      o.a = dlab(c[0], l, cy); o.b = dlab(c[1], l, cy);
+      var nx = nextOpdAfter(r, c[1], l, cy); o.x = nx;
+      out.push(sub(X.lvOn, o) + ' ' + sub(nx ? X.lvBackNext : X.lvBack, o));
+    };
+    if (!target) {
+      if (st) {
+        if (st.cur) onNow(st.cur);
+        else { out.push(sub(X.lvNone, o)); if (st.nxt && st.nxt[0] <= addIso(today, 30)) { o.a = dlab(st.nxt[0], l, cy); o.b = dlab(st.nxt[1], l, cy); out.push(sub(X.lvUp, o)); } }
+      }
+      out.push('**' + (st && st.cur ? X.schedN : X.sched) + '**\n' + sessText(r, l));
+    } else {
+      var wd = wdIso(target), cov = st ? lvCover(r, target) : null;
+      var wl = wlab(target, l, cy);
+      var dl = D === 'today' ? X.d0 + ' (' + wl + ')' : D === 'tomorrow' ? X.d1 + ' (' + wl + ')' : X.pre + wl + X.post;
+      var dh = D === 'today' ? T[l].today + ', ' + wl : D === 'tomorrow' ? T[l].tomorrow + ', ' + wl : wl;
+      if (cov) {
+        o.a = dlab(cov[0], l, cy); o.b = dlab(cov[1], l, cy); o.x = dl; out.push(sub(X.lvOnDate, o));
+        out.push('**' + X.schedN + '**\n' + sessText(r, l));
+      } else {
+        if (st && st.cur) onNow(st.cur);
+        var lines = sessOn(r, wd, l, target === today ? n.min : null);
+        if (lines) out.push('**' + sub(X.opdOn, { x: dh }) + '**\n' + lines);
+        else if (opdDays(r)) out.push(sub(X.noOpd, { x: dl, days: fd(opdDays(r), l) }));
+        else out.push('**' + X.sched + '**\n' + sessText(r, l));
+      }
+    }
+    var unk = live && !LV.ok; if (unk) out.push(sub(X.lvUnk, {}));
+    return warn(l) + out.join('\n\n') + xtra(r, l) + (unk ? '' : '\n\n' + g(T[l].conf));
+  }
+  function askWhich(c, single, more, l) {
+    var X = TX[l];
+    var o = c.slice(0, 4).map(function (r) { return [r.name + ' – ' + lab(r.spec, l), 'doc:' + r.i]; });
+    var t = single ? g(X.did, c[0].name) : X.which; if (!single && (more || c.length > 4)) t += ' ' + X.typefull;
+    return { t: t, o: o };
+  }
+
+  /* ---- leave tags inside lists, and the full department list ---- */
+  function lvTag(r, l, today, date) {
+    if (!r || !r.slug || !LV.ok || !today || !date) return '';
+    var X = TX[l], cy = pIso(today).y, c = lvCover(r, date);
+    if (c) return ' [' + (date === today ? sub(X.tagOn, { b: dlab(c[1], l, cy) }) : sub(X.tagDate, { x: dlab(date, l, cy) })) + ']';
+    if (date === today) { var s = lvState(r, today); if (s.nxt && s.nxt[0] <= addIso(today, 30)) return ' [' + sub(X.tagUp, { a: dlab(s.nxt[0], l, cy), b: dlab(s.nxt[1], l, cy) }) + ']'; }
+    return '';
+  }
+  function deptCard(r, l, today) { return '**' + r.name + '**' + lvTag(r, l, today, today) + '\n' + sessText(r, l) + qualLine(r, l); }
+  function deptView(ids, l) {
+    var n = nowPK(), today = n ? iso(n) : null, any = false, X = TX[l];
+    var body = ids.map(function (id) {
+      var rs = RECS.filter(function (r) { return r.spec === id; });
+      rs.forEach(function (r) { if (r.slug) any = true; });
+      return '**' + lab(id, l) + ' – BHY Hospital** (' + rs.length + ' ' + X.docs + ')\n\n' + (rs.length ? rs.map(function (r) { return deptCard(r, l, today); }).join('\n\n') : g(T[l].none, lab(id, l)));
+    }).join('\n\n');
+    return warn(l) + body + '\n\n' + g(T[l].conf) + '\n' + T[l].at + (any && !LV.ok ? '\n' + sub(X.live, {}) : '');
+  }
+
   /* ---------- responders ---------- */
   var S = function (id) { return function (l) { return f(A[id][l]); }; };
   var optsFor = function (l, codes) { var m = { today: 0, tomorrow: 1, spec: 2, name: 3, opd: 4 }; return codes.map(function (c) { return [T[l].mb[m[c]], c]; }); };
@@ -476,14 +758,15 @@
     return dayView(dt.wd, ids, l, dt, which === 'today' ? n.min : null);
   }
   function H(c) {
-    if (c === 'today' || c === 'tomorrow') return function (l) { return dayResp(c, null, l); };
+    if (c === 'today' || c === 'tomorrow') return LVR(function (l) { return dayResp(c, null, l); });
+    if (c.indexOf('doc:') === 0) return LVR(function (l) { var r = RECS[+c.slice(4)]; if (!r) return T[l].ask; CTX.rec = r; return docAnswer(r, CTX.D, l); });
     if (c === 'docs') return function (l) { return { t: T[l].menu, o: optsFor(l, ['today', 'tomorrow', 'spec', 'name', 'opd']) }; };
     if (c === 'spec') return function (l) { return { t: T[l].pick, o: SORD.map(function (id) { return [lab(id, l), 'sp:' + id]; }) }; };
-    if (c.indexOf('sp:') === 0) return function (l) { return specView([c.slice(3)], l); };
+    if (c.indexOf('sp:') === 0) return LVR(function (l) { return specView([c.slice(3)], l); });
     if (c === 'name') return function (l) { return T[l].ask; };
     if (c === 'opd') return function (l) { return { t: f(A.opd[l]), o: optsFor(l, ['today', 'tomorrow', 'spec']) }; };
     if (c === 'dept') return function (l) {
-      return { t: '**' + T[l].dept + '**\n' + SORD.map(function (id) { return '• ' + lab(id, l) + (id === 'rheum' ? ' *' : '') + ' (' + DOCS.filter(function (d) { return d[1] === id; }).length + ')'; }).join('\n') + '\n' + T[l].deptx + '\n\n' + T[l].deptn, o: optsFor(l, ['spec']) };
+      return { t: '**' + T[l].dept + '**\n' + SORD.map(function (id) { return '• ' + lab(id, l) + (id === 'rheum' ? ' *' : '') + ' (' + RECS.filter(function (r) { return r.spec === id; }).length + ')'; }).join('\n') + '\n' + T[l].deptx + '\n\n' + T[l].deptn, o: optsFor(l, ['spec']) };
     };
     if (c === 'services') return function (l) { return '**' + T[l].svc + '**\n\n' + svcText(null, l) + '\n\n' + T[l].at + '\n' + g(T[l].svx); };
     if (c === 'vaccine') return function (l) { return svcText(['vacc'], l) + '\n\n' + f(A.vaccine[l]); };
@@ -498,27 +781,27 @@
     }
     var wantsAppt = APPT.some(function (k) { return low.indexOf(k) > -1; });
     var tail = function (l) { return wantsAppt ? '\n\n' + g(T[l].apptH) : ''; };
-    var D = findDay(text), fa = findAll(text), docs = fa.docs;
-    if (docs.length) {
-      return function (l) {
-        var shown = docs.slice(0, 6), r = warn(l) + shown.map(function (d) { return card(d, l); }).join('\n\n');
-        r += fa.webs.map(function (w) { return '\n\n' + webCard(w, l); }).join('');
-        if (docs.length > 1) r += '\n\n' + T[l].multi;
-        if (docs.length > 6) r += ' ' + g(T[l].more.replace('{n}', docs.length - 6));
-        return r + '\n\n' + g(T[l].conf) + tail(l);
-      };
+    var D = findDay(text), ids = findSpec(text), rd = resolveDoctor(text, ids);
+    if (rd.s === 'one') {
+      var rr = rd.r; CTX.rec = rr; CTX.D = D;
+      return LVR(function (l) { return docAnswer(rr, D, l) + tail(l); });
     }
-    var ids = findSpec(text);
+    if (rd.s === 'ask') { CTX.D = D; return function (l) { return askWhich(rd.c, rd.single, rd.more, l); }; }
+    if (!ids && !qtok(text).length && refersToOne(text) && (D !== null || AVAIL.test(low))) {
+      if (CTX.rec) { var cr = CTX.rec; return LVR(function (l) { return docAnswer(cr, D, l) + tail(l); }); }
+      CTX.D = D;
+      return function (l) { return { t: TX[l].askdr, o: optsFor(l, ['today', 'tomorrow', 'spec']) }; };
+    }
     if (ids) {
-      return function (l) {
+      return LVR(function (l) {
         if (D === null) return specView(ids, l) + tail(l);
         if (D === 'today' || D === 'tomorrow') return dayResp(D, ids, l) + tail(l);
         return dayView(D, ids, l, null, null) + tail(l);
-      };
+      });
     }
     var sv = findSvc(text);
     if (sv) return function (l) { return svcText(sv, l) + '\n\n' + T[l].at + tail(l); };
-    if (D !== null) return function (l) { return (D === 'today' || D === 'tomorrow') ? dayResp(D, null, l) : dayView(D, null, l, null, null); };
+    if (D !== null) return LVR(function (l) { return (D === 'today' || D === 'tomorrow') ? dayResp(D, null, l) : dayView(D, null, l, null, null); });
     var nm = low.match(/\b(?:dr|ms)\.?\s*([a-z]{3,})/);
     if (nm && ROMAN.indexOf(nm[1]) < 0 && ENG.indexOf(nm[1]) < 0) return function (l) { return { t: g(T[l].nf), o: optsFor(l, ['spec', 'name']) }; };
     if (id === 'doctor') return H('docs');
@@ -564,12 +847,18 @@
     '@media(prefers-color-scheme:dark){.o button{color:#8fc0ff;border-color:#8fc0ff}}' +
     '.row{display:flex;gap:8px;padding:8px 10px 12px}.row input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:9px 14px;font-size:14px}' +
     '.row button{border:0;background:var(--red);color:#fff;border-radius:999px;padding:0 16px;font-size:14px;font-weight:600;cursor:pointer}' +
+    '.greet{display:none;position:relative;max-width:min(272px,calc(100vw - 36px));background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:0;box-shadow:0 8px 24px rgba(0,0,0,.22);transform-origin:bottom right}' +
+    '.greet.on{display:block;animation:gp .45s cubic-bezier(.2,.9,.3,1.2) both}' +
+    '.greet .gb{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font-size:14px;line-height:1.45;padding:12px 34px 12px 14px;cursor:pointer;border-radius:16px 16px 4px 16px}' +
+    '.greet .gx{position:absolute;top:3px;right:3px;border:0;background:transparent;color:var(--mut);font-size:15px;line-height:1;padding:5px 7px;cursor:pointer;border-radius:8px}' +
+    '@keyframes gp{0%{opacity:0;transform:translateY(12px) scale(.86)}100%{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.greet.on{animation:none}}' +
     '</style>' +
     '<div class="wrap" style="position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:12px"><section class="panel" style="max-width:380px;max-height:560px" role="dialog" aria-label="BHY Hospital chat">' +
     '<div class="head"><img alt="" src="' + LOGO + '"><div class="ht"><b id="t"></b><span id="s"></span></div>' +
     '<div class="lang"><button data-l="en">EN</button><button data-l="ru">Roman</button><button data-l="ur">اردو</button></div><button class="x" id="x">✕</button></div>' +
     '<div class="msgs" id="m" aria-live="polite"></div><div class="chips" id="c"></div>' +
     '<div class="row"><input id="i" autocomplete="off"><button id="g"></button></div></section>' +
+    '<div class="greet" id="gr" role="status"><button type="button" class="gb" id="gt"></button><button type="button" class="gx" id="gx" aria-label="Dismiss">✕</button></div>' +
     '<button class="btn" id="o" style="width:64px;height:64px;border-radius:50%;padding:0;overflow:hidden"><img alt="BHY Hospital" src="' + LOGO + '"></button></div>';
   document.body.appendChild(host);
 
@@ -590,6 +879,7 @@
     busy = true;
     var t = add('<span class="dots"><i></i><i></i><i></i></span>', 'b');
     setTimeout(function () {
+      var go = function () {
       var r; try { r = fn(lang); } catch (e) { r = f(A.fallback[lang]); }
       if (typeof r === 'string') r = { t: r };
       t.innerHTML = fmt(r.t);
@@ -599,6 +889,8 @@
         t.appendChild(w);
       }
       $('m').scrollTop = $('m').scrollHeight; busy = false;
+      };
+      if (fn.lv) loadLeaves().then(go, go); else go();
     }, 450);
   }
   function renderUI() {
@@ -622,6 +914,7 @@
   }
   function toggle(on) {
     panel.classList.toggle('on', on);
+    if (on) hideGreeting();
     if (on && !started) { started = true; renderUI(); add(fmt(A.welcome[lang]), 'b'); }
     if (on) $('i').focus();
   }
@@ -631,4 +924,31 @@
   $('i').onkeydown = function (e) { if (e.key === 'Enter') send(); };
   root.querySelectorAll('.lang button').forEach(function (b) { b.onclick = function () { lang = b.dataset.l; renderUI(); }; });
   renderUI();
+
+  /* ---- friendly greeting popup: shown once per visit (browser session), never repeated on page navigation; the chat itself is NOT opened ---- */
+  var GREETING = 'Assalam-o-Alaikum! Kya aap mujh se koi maloomat lena chahtay hain?', GKEY = 'bhyGreeted', gShown = false, gTimer = null;
+  function gStore() { try { return window.sessionStorage; } catch (e) { return null; } }
+  function gSeen() { try { var st = gStore(); return !!(st && st.getItem(GKEY)); } catch (e) { return false; } }
+  function gMark() { try { var st = gStore(); if (st) st.setItem(GKEY, '1'); } catch (e) {} }
+  function hideGreeting() { clearTimeout(gTimer); $('gr').classList.remove('on'); }
+  function showGreeting() {
+    if (gShown || gSeen() || panel.classList.contains('on') || host.style.display === 'none') return;
+    gShown = true; gMark(); $('gr').classList.add('on'); gTimer = setTimeout(hideGreeting, 15000);
+  }
+  $('gt').textContent = GREETING;
+  $('gx').onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); hideGreeting(); };
+  $('gt').onclick = function () { hideGreeting(); toggle(true); };
+  setTimeout(showGreeting, 1500);
+
+  /* test hook: only present when a test page defines window.__bhyTest (never in normal use) */
+  if (typeof window.__bhyTest === 'function') {
+    window.__bhyTest({
+      GREETING: GREETING, RECS: RECS, LV: LV, TX: TX, NOISE: isNoise, ntok: ntok, resolveDoctor: resolveDoctor, qtok: qtok, route: route, H: H, detect: detect, loadLeaves: loadLeaves,
+      answer: function (text, l) {
+        var fn = route(text), run = function () { var r = fn(l || detect(text, 'en')); return typeof r === 'string' ? { t: r } : r; };
+        return fn.lv ? loadLeaves().then(run, run) : Promise.resolve(run());
+      },
+      greeting: { show: showGreeting, hide: hideGreeting, seen: gSeen, mark: gMark, shown: function () { return gShown; } }, ctx: CTX
+    });
+  }
 })();

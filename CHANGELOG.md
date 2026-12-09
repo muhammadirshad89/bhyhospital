@@ -1,5 +1,20 @@
 # Changelog
 
+## Smart chatbot: live doctor leave, fuzzy doctor recognition, department lists, greeting popup
+
+### Modified
+- `public/bhy-chatbot.js`: upgraded (the previous version is kept in `design-assets/chatbot-original/bhy-chatbot.before-smart-upgrade.js`). Added: one record per doctor joining schedule file and website; sound-based and Urdu-script name matching with a one-question clarification; doctor-specific answers; live leave from the feed; full department lists with leave tags; the greeting popup. The `DOCS` schedule block, the website tables, the original design and the Excel updater's markers are unchanged. The unused "website spelling differs" notes were removed from patient answers.
+- `src/app/admin/actions.ts`: adding, editing or cancelling a leave now also refreshes the chatbot feed.
+- `tests/chatbot.test.ts`, `tests/admin-structure.test.ts`: rules updated (exactly one read-only endpoint; exactly one fetch in the chatbot; session storage only for the greeting).
+- `docs/CHATBOT.md`: rewritten.
+
+### New
+- `src/app/api/doctor-leaves/route.ts`, `src/lib/leave/chatbot-feed.ts`: the read-only live leave feed (slug and dates only), cached 30 s, refreshed on every admin change.
+- `tests/chatbot-smart.test.ts`, `tests/leave-feed.test.ts`, `tests/helpers/chatbot-vm.ts`: automated tests for all scenarios (spelling variants, shortened names, Roman Urdu, Urdu, on leave / expired / upcoming leave, PKT day boundaries, department completeness, no mixing of doctors, greeting logic, the feed).
+- `tools/chatbot/browser-check/`: optional real-browser checks (greeting, live leave, original design, desktop/tablet/phone).
+
+---
+
 ## Database driver: Prisma Postgres compatibility (node-postgres)
 
 Replaces the previous provider-specific serverless driver with the standard PostgreSQL driver `pg`. No Prisma ORM. No schema change: `db/migrations/001_doctor_leave_management.sql` and all SQL in the stores are unchanged.

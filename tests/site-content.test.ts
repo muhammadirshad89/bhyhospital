@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -42,7 +42,8 @@ describe("project-wide scans", () => {
   it("has no emergency contact, email address or mailto link in the source", () => {
     for (const { f, text } of all) {
       // Only a doctor's printed session location, "(Emergency Department)", is allowed, and only in the doctor data file.
-      const without = f.endsWith("src/data/doctors.ts") ? text.replace(/\(Emergency Department\)/g, "").replace(/"Emergency Department"/g, "") : text;
+      const normalizedPath = f.split(path.sep).join("/");
+      const without = normalizedPath === "src/data/doctors.ts" ? text.replace(/\(Emergency Department\)/g, "").replace(/"Emergency Department"/g, "") : text;
       assert.ok(!/emergency/i.test(without), `${f} mentions emergency`);
       assert.ok(!/mailto:/i.test(text), `${f} has mailto`);
       assert.ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(text), `${f} contains an email address`);

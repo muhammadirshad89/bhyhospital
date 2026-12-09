@@ -22,8 +22,15 @@ describe("BHY Hospital chatbot (public/bhy-chatbot.js)", () => {
     assert.ok(/id\s*=\s*['"]bhy-chatbot['"]/.test(js) || js.includes("'bhy-chatbot'"));
     assert.ok(js.includes("data:image/") || js.includes("base64"), "the BHY logo is embedded");
   });
-  it("makes no network requests and uses no storage, eval or dynamic code (works offline; fails safe)", () => {
-    for (const bad of ["fetch(", "XMLHttpRequest", "localStorage", "sessionStorage", "document.cookie", "sendBeacon", "eval(", "new Function", "import("]) assert.ok(!js.includes(bad), bad);
+  it("its only network request is the read-only leave feed on its own site; no other network, storage, eval or dynamic code", () => {
+    assert.equal(js.split("fetch(").length - 1, 1, "exactly one fetch call");
+    assert.ok(/fetch\(LVURL, \{ credentials: 'omit'/.test(js) && /new URL\('\/api\/doctor-leaves', s\.src\)/.test(js) && /return '\/api\/doctor-leaves';/.test(js));
+    for (const bad of ["XMLHttpRequest", "localStorage", "document.cookie", "sendBeacon", "eval(", "new Function", "import(", "WebSocket", "indexedDB"]) assert.ok(!js.includes(bad), bad);
+    assert.equal(js.split("sessionStorage").length - 1, 1, "session storage is used only for the greeting flag");
+    assert.ok(/GKEY = 'bhyGreeted'/.test(js));
+  });
+  it("keeps a copy of the chatbot as it was before the smart upgrade", () => {
+    assert.ok(fs.existsSync(path.join(root, "design-assets", "chatbot-original", "bhy-chatbot.before-smart-upgrade.js")));
   });
   it("keeps the approved Excel schedule: 105 doctors, 135 OPD sessions, 27 specialties, between the update markers", () => {
     assert.ok(js.includes("/*DOCS_START*/") && js.includes("/*DOCS_END*/"));

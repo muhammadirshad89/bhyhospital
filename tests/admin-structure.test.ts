@@ -43,8 +43,14 @@ describe("admin access control (structure)", () => {
       assert.ok(p.includes("(panel)"), `${p} must live inside the protected (panel) group`);
     }
   });
-  it("there is no public API route that can read or change leaves or admin data", () => {
-    assert.ok(!walk("src/app").some((f) => /route\.(ts|tsx)$/.test(f)));
+  it("the only API route is the read-only leave feed for the chatbot: GET only, dates only, no admin data, no way to change anything", () => {
+    const routes = walk("src/app").filter((f) => /route\.(ts|tsx)$/.test(f));
+    assert.deepEqual(routes, [path.join("src", "app", "api", "doctor-leaves", "route.ts")]);
+    const r = read(routes[0]);
+    assert.deepEqual([...r.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]), ["GET"]);
+    assert.ok(!/\b(POST|PUT|PATCH|DELETE)\b/.test(r) && !/cookies\(|requireAdmin|admin/i.test(r.replace(/\/\*[\s\S]*?\*\//g, "")), "no admin access or write method");
+    const feed = read("src/lib/leave/chatbot-feed.ts");
+    assert.ok(!/reason|createdBy|updatedBy|\.id\b/.test(feed.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")), "the feed never touches reasons, ids or admin names");
   });
   it("the session cookie is httpOnly, SameSite, Secure in production and limited to /admin", () => {
     assert.equal(SESSION_COOKIE_PATH, "/admin");
